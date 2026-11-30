@@ -140,7 +140,14 @@ main, .dau, .tab-duoi { position: relative; z-index: 2; }
 .hang .phai { text-align: right; }
 .hang .phai b { display: block; font: 500 20px var(--so); }
 .hang .phai span { font-size: 12px; color: var(--mo); }
-@media (max-width: 640px) { .hang { grid-template-columns: 40px 1fr auto; } .hang .bullet { grid-column: 1 / -1; } }
+.chon-xh { margin: 4px 0 8px; }
+@media (max-width: 640px) {
+  .hang { grid-template-columns: 40px 1fr auto; row-gap: 12px; }
+  .hang .phai { grid-column: 3; grid-row: 1; }
+  .hang .phai b { font-size: 17px; white-space: nowrap; }
+  .hang .phai span { display: block; max-width: 30vw; }
+  .hang .bullet { grid-column: 1 / -1; grid-row: 2; }
+}
 
 /* Thanh bullet: giá trị so với ngưỡng (vạch ngưỡng = 100 %) */
 .bullet { position: relative; height: 14px; border-radius: 7px; background: var(--mat3); overflow: visible; }

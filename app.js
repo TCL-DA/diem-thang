@@ -53,6 +53,17 @@ let view = 'home', thangI = 0;
 const cuon = {};             // vị trí cuộn từng tab
 const moRong = {};           // số dòng thẻ đã mở từng tab
 const loc = {};              // bộ lọc board từng tab
+// Kiểu xếp hạng trên Home: [mã, nhãn nút, lấy giá trị, định dạng]
+const XH_NHO = 'diem-thang-xep-hang';
+const KIEU_XH = [
+  ['pt', '% ngưỡng', (t) => t.phan_tram, (v) => `${so(v)}%`],
+  ['diem', 'Điểm', (t) => t.diem, (v) => `${so(v)} điểm`],
+  ['tien', 'Tiền điểm', (t) => t.tien.tong, (v) => tien(v)],
+  ['the', 'Số thẻ', (t) => t.viec.length, (v) => `${so(v, 0)} thẻ`],
+  ['gio', 'Giờ quy đổi', (t) => t.gio || 0, (v) => `${so(v)} giờ`],
+];
+let kieuXh = 'pt';
+try { const k = localStorage.getItem(XH_NHO); if (KIEU_XH.some((x) => x[0] === k)) kieuXh = k; } catch { /* riêng tư */ }
 let soCu = new Map();        // giá trị số lần vẽ trước -> chớp khi đổi
 
 // ---------------- Giải mã ----------------
@@ -232,6 +243,8 @@ function bullet(pt, mau) {
   const rong = Math.min(pt, max) / max, moc = 100 / max;
   return `<div class="bullet" title="${so(pt)}% ngưỡng"><i class="dat ${pt >= 100 ? 'soc' : ''}" style="background:${mau};width:100%;transform:scaleX(0)" data-scale="${rong}"></i><i class="moc ${pt >= 100 ? 'hl-dap' : ''}" style="left:${moc * 100}%"></i><span class="nhan-moc" style="left:${moc * 100}%">100%</span></div>`;
 }
+// Thanh đơn: tỉ lệ 0–1 so với người cao nhất (không có vạch ngưỡng)
+const thanhSo = (ti, mau, tieuDeO) => `<div class="bullet" title="${esc(tieuDeO)}"><i class="dat" style="background:${mau};width:100%;transform:scaleX(0)" data-scale="${Math.max(0, Math.min(1, ti))}"></i></div>`;
 const oSo = (k, gt, nhan, ic, opt = {}) => `<div class="o ${H.vao()} ${H.re()}" data-k="${k}" data-nghieng><i class="den-roi"></i><span class="icon ${H.lap()}">${ic}</span><b class="so" data-dem="${gt}" data-so="${opt.so ?? 1}" ${opt.tien ? 'data-tien' : ''}>${opt.tien ? tien(gt) : so(gt, opt.so ?? 1)}</b><span>${nhan}</span></div>`;
 const tieuDe = (ic, t, phu = '') => `<h2><span class="${H.lap()}" style="display:inline-block;width:22px;height:22px;color:var(--mo)">${ic}</span>${t}${phu ? `<small>${phu}</small>` : ''}</h2>`;
 const trangTri = (n = 15) => `<div class="trang-tri" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="${H.lap(i * 120)}">${I(TRANG_TRI[i % TRANG_TRI.length])}</span>`).join('')}</div>`;
@@ -266,8 +279,10 @@ const dongThe = (x, i, mau) => `<a class="dong ${i < 12 ? H.vao(i * 35) : ''} ${
 // ---------------- Trang Home ----------------
 function veHome() {
   const d = duLieu, m = d.thang[thangI], T = d.to[thangI];
-  const ds = d.nguoi.map((p) => ({ p, t: tThang(p, m) })).sort((a, b) => b.t.phan_tram - a.t.phan_tram);
-  const hangTruoc = thangI > 0 ? d.nguoi.map((p) => ({ ma: p.ma, pt: tThang(p, d.thang[thangI - 1]).phan_tram })).sort((a, b) => b.pt - a.pt).map((x) => x.ma) : null;
+  const [, nhanXh, layXh, dinhXh] = KIEU_XH.find((x) => x[0] === kieuXh);
+  const ds = d.nguoi.map((p) => ({ p, t: tThang(p, m) })).map((x) => ({ ...x, gt: layXh(x.t) })).sort((a, b) => b.gt - a.gt);
+  const maxXh = Math.max(...ds.map((x) => x.gt), 1e-9);
+  const hangTruoc = thangI > 0 ? d.nguoi.map((p) => ({ ma: p.ma, gt: layXh(tThang(p, d.thang[thangI - 1])) })).sort((a, b) => b.gt - a.gt).map((x) => x.ma) : null;
   const tatCa = ds.flatMap((x) => x.t.viec.map((v) => ({ ...v, ai: x.p }))).sort((a, b) => b.diem - a.diem);
   return `
   <section class="hero ${H.vao()}" data-k="h-hero"><i class="luoi-nen" aria-hidden="true"></i>
@@ -282,15 +297,16 @@ function veHome() {
     ${oSo('h-o3', T.gio, 'Giờ quy đổi', IC.gio)}${oSo('h-o4', T.tien, 'Tiền điểm cả tổ', IC.tien, { tien: true })}
   </div>
 
-  <section class="vung" data-lo data-k="h-bxh">${tieuDe(IC.cup, 'Bảng xếp hạng', 'theo % ngưỡng')}
-    <p class="mo-ta">Vạch trắng là ngưỡng (100%). Bấm một người để xem chi tiết.</p>
+  <section class="vung" data-lo data-k="h-bxh">${tieuDe(IC.cup, 'Bảng xếp hạng', 'theo ' + nhanXh.toLowerCase())}
+    <div class="loc chon-xh" role="group" aria-label="Kiểu xếp hạng">${KIEU_XH.map(([k, n]) => `<button type="button" data-xh="${k}" aria-pressed="${k === kieuXh}">${n}</button>`).join('')}</div>
+    <p class="mo-ta">${kieuXh === 'pt' ? 'Vạch trắng là ngưỡng (100%).' : 'Thanh so với người cao nhất.'} Bấm một người để xem chi tiết.</p>
     <div class="bxh" id="bxh">${ds.map((x, i) => {
       const tr = hangTruoc ? hangTruoc.indexOf(x.p.ma) - i : 0;
       return `<a class="hang ${H.vao(i * 80)} ${H.re()}" href="#${x.p.ma}" data-k="h-hang-${x.p.ma}" data-ma="${x.p.ma}" data-nghieng><i class="den-roi"></i>
         <span class="vi-tri ${i < 3 ? 'h' + (i + 1) : ''}">${i === 0 ? `<span class="mien hl-noi">${IC.mien}</span>` : ''}${i + 1}</span>
         <span class="ten"><b><i class="cham-nho" style="background:${MAU[x.p.ma]}"></i>${esc(x.p.ten)} ${tr ? `<em class="doi-hang ${tr > 0 ? 'xanh' : 'vang'} hl-nhay">${tr > 0 ? IC.len : IC.xuong}${Math.abs(tr)}</em>` : ''}</b><span>${esc(x.p.ngach)}–${esc(x.p.bac)} · ${x.t.viec.length} thẻ</span></span>
-        ${bullet(x.t.phan_tram, MAU[x.p.ma])}
-        <span class="phai"><b class="so">${so(x.t.phan_tram)}%</b><span>${so(x.t.diem)} / ${so(x.t.nguong)}</span></span></a>`;
+        ${kieuXh === 'pt' ? bullet(x.t.phan_tram, MAU[x.p.ma]) : thanhSo(x.gt / maxXh, MAU[x.p.ma], dinhXh(x.gt))}
+        <span class="phai"><b class="so">${dinhXh(x.gt)}</b><span>${kieuXh === 'pt' ? `${so(x.t.diem)} / ${so(x.t.nguong)}` : `${so(x.t.phan_tram)}% ngưỡng · ${so(x.t.diem)} / ${so(x.t.nguong)}`}</span></span></a>`;
     }).join('')}</div></section>
 
   <section class="vung" data-lo data-k="h-tich">${tieuDe(IC.huy, 'Thành tích tổ điện', tenThang(m))}${huyHieu(thanhTichTo(m, thangI), 'h')}</section>
@@ -546,21 +562,34 @@ addEventListener('scroll', () => {
   H.datTamDung(true); clearTimeout(choNgungCuon);
   choNgungCuon = setTimeout(() => { if (!vuot.bat) H.datTamDung(false); }, 160);
 }, { passive: true });
+// Vẽ lại giữ chỗ cuộn, các hàng xếp hạng đổi chỗ mượt (FLIP)
+function veDoiHang() {
+  const truoc = new Map([...document.querySelectorAll('#bxh .hang')].map((h) => [h.dataset.ma, h.getBoundingClientRect().top]));
+  ve({ giu: true });
+  document.querySelectorAll('#bxh .hang').forEach((h) => {
+    const t0 = truoc.get(h.dataset.ma); if (t0 === undefined || !H.batHieuUng()) return;
+    const dy = t0 - h.getBoundingClientRect().top; if (!dy) return;
+    h.style.transition = 'none'; h.style.transform = `translateY(${dy}px)`;
+    requestAnimationFrame(() => { h.style.transition = 'transform .6s var(--nay)'; h.style.transform = ''; });
+  });
+}
 document.addEventListener('click', (e) => {
   H.gonSong(e);
   const b = e.target.closest('#chon-thang button');
   if (b) {
     const cu = thangI; thangI = Number(b.dataset.i);
     if (cu !== thangI) {
-      const truoc = new Map([...document.querySelectorAll('#bxh .hang')].map((h) => [h.dataset.ma, h.getBoundingClientRect().top]));
-      ve({ giu: true });
-      document.querySelectorAll('#bxh .hang').forEach((h) => { // xếp hạng đổi chỗ mượt (FLIP)
-        const t0 = truoc.get(h.dataset.ma); if (t0 === undefined || !H.batHieuUng()) return;
-        const dy = t0 - h.getBoundingClientRect().top; if (!dy) return;
-        h.style.transition = 'none'; h.style.transform = `translateY(${dy}px)`;
-        requestAnimationFrame(() => { h.style.transition = 'transform .6s var(--nay)'; h.style.transform = ''; });
-      });
+      veDoiHang();
       if (view === 'home' && duLieu.to[thangI].phan_tram >= 100) H.phaoGiay(innerWidth / 2, innerHeight / 3, 60, 'hoa');
+    }
+    return;
+  }
+  const xh = e.target.closest('[data-xh]');
+  if (xh) {
+    if (xh.dataset.xh !== kieuXh) {
+      kieuXh = xh.dataset.xh;
+      try { localStorage.setItem(XH_NHO, kieuXh); } catch { /* riêng tư */ }
+      veDoiHang();
     }
     return;
   }
