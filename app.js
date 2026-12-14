@@ -2,7 +2,7 @@
 // Số liệu chỉ nằm trong du-lieu.enc.json (AES-GCM 256, khoá Argon2id). Tự kiểm số liệu mới mỗi 5 phút / khi quay lại tab,
 // cập nhật tại chỗ và GIỮ NGUYÊN vị trí đang xem (neo theo phần tử đầu màn hình, không chạy lại hiệu ứng vào cảnh).
 import * as H from './hieu-ung.js?v=8';
-import { moHopPDF } from './ban-in.js?v=2';
+import { moHopPDF } from './ban-in.js?v=3';
 
 const $ = (s, g = document) => g.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,9 +354,9 @@ function veNguoi(p) {
     <div class="ds">${t.thieu_gio.map((x, i) => dongThe({ ...x, diem: 0 }, i)).join('')}</div></section>` : ''}
   <section class="vung" data-lo data-k="${p.ma}-ct">${tieuDe(IC.luoi, 'Cách tính')}
     <div class="cong-thuc">
-      <div><span>${esc(t.ct_diem || `Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức loại thẻ) ÷ số người × ${ps.he_so_gio_sang_diem}`)}</span><b>${so(t.diem_viec, 2)}</b></div>
+      <div><span>${esc(t.ct_diem || `Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức loại thẻ) ÷ số người × ${so(ps.he_so_gio_sang_diem, 4)}`)}</span><b>${so(t.diem_viec, 2)}</b></div>
       ${t.diem_may ? `<div><span>Điểm máy (tick dòng việc list dự án — cách cũ)</span><b>${so(t.diem_may, 2)}</b></div>` : ''}
-      <div><span>${esc(t.ct_nguong || `Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${ps.ty_le_gio_san_xuat} × ${ps.he_so_gio_sang_diem} × ${p.he_so_bac} (bậc ${p.bac}) × ${p.he_so_ngach} (ngạch ${p.ngach})`)}</span><b>${so(t.nguong)}</b></div>
+      <div><span>${esc(t.ct_nguong || `Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${so(ps.ty_le_gio_san_xuat, 4)} × ${so(ps.he_so_gio_sang_diem, 4)} × ${so(p.he_so_bac, 4)} (bậc ${p.bac}) × ${so(p.he_so_ngach, 4)} (ngạch ${p.ngach})`)}</span><b>${so(t.nguong)}</b></div>
       <div><span>Tiền tới ngưỡng = MIN(điểm; ngưỡng) × ${tien(ps.don_gia_diem)}</span><b>${tien(t.tien.toi_nguong)}</b></div>
       <div><span>Tiền vượt ngưỡng (đến 140% × 205%, 140–160% × 275%, trên 160% × 300%)</span><b>${tien(t.tien.vuot)}</b></div>
     </div></section>`;

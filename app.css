@@ -121,7 +121,14 @@ main, .dau, .tab-duoi { position: relative; z-index: 2; }
 @media (max-width: 900px) { .o-so { grid-template-columns: repeat(2, 1fr); } }
 .o { padding: 18px; border: 1px solid var(--vien); border-radius: var(--r2); background: var(--mat); position: relative; overflow: hidden;
   transition: transform var(--vua) var(--ra), border-color var(--vua), background var(--vua); }
-.o b { display: block; font: 500 clamp(24px, 4vw, 32px)/1.1 var(--so); }
+.o { container-type: inline-size; }
+.o b { display: block; font: 500 clamp(24px, 4vw, 32px)/1.1 var(--so); white-space: nowrap; }
+/* Tiền dài (47.784.244 đ): co chữ theo bề rộng ô, không gãy số / rớt "đ" (QC 14/12/2026 — iPhone gãy "47.784. / 244 đ") */
+.o b[data-tien] { font-size: min(32px, calc((100cqi - 30px) / 7.8)); }
+@media (max-width: 900px) {
+  .o:has(b[data-tien]) .icon { display: none; }
+  .o b[data-tien] { font-size: min(32px, calc(100cqi / 7.8)); }
+}
 .o span { display: block; margin-top: 6px; font-size: 13px; color: var(--mo); }
 .o .icon { position: absolute; right: 14px; top: 14px; width: 22px; height: 22px; color: var(--mo2); }
 
