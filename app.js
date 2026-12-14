@@ -354,9 +354,9 @@ function veNguoi(p) {
     <div class="ds">${t.thieu_gio.map((x, i) => dongThe({ ...x, diem: 0 }, i)).join('')}</div></section>` : ''}
   <section class="vung" data-lo data-k="${p.ma}-ct">${tieuDe(IC.luoi, 'Cách tính')}
     <div class="cong-thuc">
-      <div><span>Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức loại thẻ) ÷ số người × ${ps.he_so_gio_sang_diem}</span><b>${so(t.diem_viec, 2)}</b></div>
+      <div><span>${esc(t.ct_diem || `Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức loại thẻ) ÷ số người × ${ps.he_so_gio_sang_diem}`)}</span><b>${so(t.diem_viec, 2)}</b></div>
       ${t.diem_may ? `<div><span>Điểm máy (tick dòng việc list dự án — cách cũ)</span><b>${so(t.diem_may, 2)}</b></div>` : ''}
-      <div><span>Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${ps.ty_le_gio_san_xuat} × ${ps.he_so_gio_sang_diem} × ${p.he_so_bac} (bậc ${p.bac}) × ${p.he_so_ngach} (ngạch ${p.ngach})</span><b>${so(t.nguong)}</b></div>
+      <div><span>${esc(t.ct_nguong || `Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${ps.ty_le_gio_san_xuat} × ${ps.he_so_gio_sang_diem} × ${p.he_so_bac} (bậc ${p.bac}) × ${p.he_so_ngach} (ngạch ${p.ngach})`)}</span><b>${so(t.nguong)}</b></div>
       <div><span>Tiền tới ngưỡng = MIN(điểm; ngưỡng) × ${tien(ps.don_gia_diem)}</span><b>${tien(t.tien.toi_nguong)}</b></div>
       <div><span>Tiền vượt ngưỡng (đến 140% × 205%, 140–160% × 275%, trên 160% × 300%)</span><b>${tien(t.tien.vuot)}</b></div>
     </div></section>`;

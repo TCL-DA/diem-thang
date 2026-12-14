@@ -135,8 +135,8 @@ function trangNguoi(ctx, p, dauTien, muc, boards) {
       ${bangThe(thieu.map((x) => ({ ...x, diem: 0 })))}` : ''}
     ${co('ct') ? `<div class="giu">${tieuDe('Cách tính')}
     <table class="bi-bang ct"><colgroup><col><col style="width:22%"></colgroup><tbody>
-      <tr><td>${ng(`Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức) ÷ số người × ${so(ps.he_so_gio_sang_diem, 3)}`)}</td><td class="bi-so"><b>${so(t.diem_viec, 2)}</b></td></tr>
-      <tr><td>${ng(`Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${so(ps.ty_le_gio_san_xuat)} × ${so(ps.he_so_gio_sang_diem, 3)} × ${so(p.he_so_bac, 3)} (bậc ${p.bac}) × ${so(p.he_so_ngach, 3)} (ngạch ${p.ngach})`)}</td><td class="bi-so"><b>${so(t.nguong)}</b></td></tr>
+      <tr><td>${ng(t.ct_diem || `Điểm việc = giờ thẻ (GIỜ ƯỚC, không có thì định mức) ÷ số người × ${so(ps.he_so_gio_sang_diem, 3)}`)}</td><td class="bi-so"><b>${so(t.diem_viec, 2)}</b></td></tr>
+      <tr><td>${ng(t.ct_nguong || `Ngưỡng = (${ps.gio_chuan_thang} − ${so(tru)} giờ QL) × ${so(ps.ty_le_gio_san_xuat)} × ${so(ps.he_so_gio_sang_diem, 3)} × ${so(p.he_so_bac, 3)} (bậc ${p.bac}) × ${so(p.he_so_ngach, 3)} (ngạch ${p.ngach})`)}</td><td class="bi-so"><b>${so(t.nguong)}</b></td></tr>
       <tr><td>${ng(`Tiền tới ngưỡng = MIN(điểm; ngưỡng) × ${tien(ps.don_gia_diem)}`)}</td><td class="bi-so"><b>${tien(t.tien.toi_nguong)}</b></td></tr>
       <tr><td>${ng('Tiền vượt ngưỡng (đến 140% × 205%, 140–160% × 275%, trên 160% × 300%)')}</td><td class="bi-so"><b>${tien(t.tien.vuot)}</b></td></tr>
     </tbody></table></div>` : ''}
