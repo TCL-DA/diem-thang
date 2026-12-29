@@ -354,7 +354,7 @@ function veNguoi(p) {
   <section class="hero ${H.vao()}" data-k="${p.ma}-hero" style="--mau:${MAU[p.ma]}"><i class="luoi-nen" aria-hidden="true"></i>
     <div><p class="nhan"><span class="go-may" data-go="${tenThang(m)} · ${p.vi_tri} · ngạch ${p.ngach} – ${p.bac}"></span><span class="hl-con-tro">▍</span></p>
       <h1><span class="so" data-dem="${t.diem}" data-so="2">${so(t.diem, 2)}</span><small>/ ${so(t.nguong)} điểm</small></h1>
-      <p class="than">${esc(p.ho_ten)} · tiền điểm ước tính <b class="so" data-dem="${t.tien.tong}" data-tien>${tien(t.tien.tong)}</b>${t.tien.vuot ? ` (gồm ${tien(t.tien.vuot)} vượt ngưỡng)` : ''}${t.thieu_gio.length ? ` · <span class="vang">${t.thieu_gio.length} thẻ đã xong chưa tính được điểm</span>` : ''}</p>
+      <p class="than">${esc(p.ho_ten)} · tiền điểm tạm tính, cộng thêm ngoài lương cố định: <b class="so" data-dem="${t.tien.tong}" data-tien>${tien(t.tien.tong)}</b>${t.tien.vuot ? ` (gồm ${tien(t.tien.vuot)} vượt ngưỡng)` : ''}${t.thieu_gio.length ? ` · <span class="vang">${t.thieu_gio.length} thẻ đã xong chưa tính được điểm</span>` : ''}</p>
       ${trangTri(12)}</div>
     ${vong(t.phan_tram, MAU[p.ma], p.ma)}
   </section>
@@ -442,7 +442,7 @@ function chayDuLieu(nd, { vao, giu }) {
     nd.querySelectorAll('circle.chay[data-den]').forEach((c) => { c.style.strokeDashoffset = c.dataset.den; });
     nd.querySelectorAll('.bullet .dat').forEach((b, i) => { b.style.transitionDelay = (giu ? 0 : 200 + i * 90) + 'ms'; b.style.transform = `scaleX(${b.dataset.scale})`; });
     nd.querySelectorAll('.cot').forEach((c) => { c.style.transition = `transform .8s var(--nay) ${giu ? 0 : c.dataset.tre}ms`; c.style.transform = 'scaleY(1)'; });
-    nd.querySelectorAll('.go-may').forEach((el) => (giu ? (el.textContent = el.dataset.go) : H.goMay(el, el.dataset.go)));
+    nd.querySelectorAll('.go-may').forEach((el) => { el.textContent = el.dataset.go; });
   }));
 }
 function chan() {
