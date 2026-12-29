@@ -1,5 +1,5 @@
 // Điểm tháng · Tổ điện — mở khoá bằng mật khẩu, giải mã trong trình duyệt, dựng trang Home + 4 tab người.
-// Số liệu chỉ nằm trong du-lieu.enc.json (AES-GCM 256, khoá Argon2id). Tự kiểm số liệu mới mỗi 5 phút / khi quay lại tab,
+// Số liệu chỉ nằm trong du-lieu.enc.json (AES-GCM 256, khoá Argon2id). Tự kiểm số liệu mới mỗi 75 giây / khi quay lại tab,
 // cập nhật tại chỗ và GIỮ NGUYÊN vị trí đang xem (neo theo phần tử đầu màn hình, không chạy lại hiệu ứng vào cảnh).
 import * as H from './hieu-ung.js?v=8';
 import { moHopPDF } from './ban-in.js?v=3';
@@ -67,11 +67,30 @@ try { const k = localStorage.getItem(XH_NHO); if (KIEU_XH.some((x) => x[0] === k
 let soCu = new Map();        // giá trị số lần vẽ trước -> chớp khi đổi
 
 // ---------------- Giải mã ----------------
-async function taiGoi(moi = false) {
-  if (goiMaHoa && !moi) return goiMaHoa;
-  const r = await fetch('du-lieu.enc.json', { cache: 'no-cache' });
+// Số mới nhất nằm ở nhánh du-lieu (đọc qua GitHub API, có ngay sau khi đẩy); bản cạnh trang web là dự phòng, chậm hơn vì chờ
+// GitHub dựng trang. API cho 60 lượt/giờ mỗi mạng: hết lượt thì đọc raw (trễ tối đa 5 phút). Gói nào có `luc` lớn hơn là mới hơn.
+const KHO = 'TCL-DA/diem-thang', TEP = 'du-lieu.enc.json';
+const NHIP_KIEM = 75 * 1000, CHO_API = 1500;
+const lucCua = (g) => g?.luc || 0;
+async function taiMoi() {
+  let r = await fetch(`https://api.github.com/repos/${KHO}/contents/${TEP}?ref=du-lieu`, { cache: 'no-cache', headers: { Accept: 'application/vnd.github.raw' } });
+  if (r.status === 403 || r.status === 429) r = await fetch(`https://raw.githubusercontent.com/${KHO}/refs/heads/du-lieu/${TEP}`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error('Không tải được số liệu (' + r.status + ')');
+  return r.json();
+}
+async function taiCanh() {
+  const r = await fetch(TEP, { cache: 'no-cache' });
   if (!r.ok) throw new Error(r.status === 404 ? 'Chưa có số liệu — chạy cập nhật lần đầu.' : 'Không tải được số liệu (' + r.status + ')');
   return r.json();
+}
+async function taiGoi() {
+  if (goiMaHoa) return goiMaHoa;
+  const moi = taiMoi().catch(() => null);
+  const canh = taiCanh().catch((e) => e);
+  const nhanh = await Promise.race([moi, new Promise((xong) => setTimeout(xong, CHO_API, null))]);
+  const goi = await canh;
+  if (goi instanceof Error) { const g = nhanh || await moi; if (g) return g; throw goi; }
+  return lucCua(nhanh) > lucCua(goi) ? nhanh : goi;
 }
 function danKhoa(mk, goi) {
   const ma = `self.onmessage=async(e)=>{const d=e.data;try{importScripts(d.lib);const raw=await self.hashwasm.argon2id({password:d.mk,salt:new Uint8Array(d.salt),parallelism:d.p,iterations:d.t,memorySize:d.m,hashLength:32,outputType:'binary'});self.postMessage({ok:true,raw},[raw.buffer]);}catch(err){self.postMessage({ok:false,loi:String(err)});}};`;
@@ -85,8 +104,11 @@ function danKhoa(mk, goi) {
 }
 async function moBangKhoa(raw, goi) {
   const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(goi.iv) }, k, unb64(goi.ct)))); }
-  catch { return null; }
+  let ro;
+  try { ro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(goi.iv) }, k, unb64(goi.ct)); } catch { return null; } // sai khoá
+  if (goi.nen !== 'gzip') return JSON.parse(new TextDecoder().decode(ro));
+  if (!('DecompressionStream' in window)) throw new Error('Trình duyệt quá cũ, cập nhật trình duyệt rồi mở lại.');
+  return new Response(new Blob([ro]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
 const nhoKhoa = (raw, salt) => { try { localStorage.setItem(KHOA_NHO, JSON.stringify({ k: b64(raw), salt })); } catch { /* riêng tư */ } };
 const quenKhoa = () => { try { localStorage.removeItem(KHOA_NHO); } catch { /* bỏ qua */ } };
@@ -144,13 +166,13 @@ function moTrang(d) {
   $('#man-khoa').hidden = true;
   $('#noi-dung').hidden = false;
   ['#tab', '#tab-duoi', '#cong-cu'].forEach((s) => { $(s).hidden = false; });
-  if (!d.nguoi) { $('#noi-dung').innerHTML = '<p class="rong">Số liệu đang ở định dạng cũ — chờ lần cập nhật tới (20:00) hoặc chạy cap-nhat.ps1.</p>'; return; }
+  if (!d.nguoi) { $('#noi-dung').innerHTML = '<p class="rong">Số liệu đang ở định dạng cũ — chạy cap-nhat.ps1.</p>'; return; }
   thangI = d.thang.length - 1;
   dungTab();
   dungThang();
   view = THU_TU.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   ve({ vao: true });
-  setInterval(kiemMoi, 5 * 60 * 1000);
+  setInterval(kiemMoi, NHIP_KIEM);
 }
 
 function dungTab() {
@@ -413,7 +435,7 @@ function chayDuLieu(nd, { vao, giu }) {
     if (el.hasAttribute('data-tien')) { opt.so = 0; opt.sau = ' đ'; }
     if (giu) {
       if (cu !== undefined && cu !== den) { el.dataset.cu = cu; H.demSo(el, den, opt); el.classList.remove('chop'); void el.offsetWidth; el.classList.add('chop'); }
-    } else { el.dataset.cu = 0; H.demSo(el, den, { ...opt, tg: vao ? 1200 : 700 }); }
+    } else { el.dataset.cu = 0; H.demSo(el, den, { ...opt, tg: vao ? 300 : 250 }); }
   });
   soCu = moi;
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -427,20 +449,20 @@ function chan() {
   const n = H.DANH_MUC.length;
   const nhom = {};
   H.DANH_MUC.forEach((x) => { (nhom[x.nhom] ||= []).push(x.ten); });
-  return `<footer class="chan" data-k="chan"><span>Cập nhật ${esc(duLieu.cap_nhat)} · tự kéo từ Trello lúc 20:00 · web tự kiểm số mới mỗi 5 phút</span>
+  return `<footer class="chan" data-k="chan"><span>Cập nhật ${esc(duLieu.cap_nhat)} · máy canh Trello liên tục, điểm đổi là đẩy lên · web kiểm số mới mỗi 75 giây</span>
     <details class="ds-hu"><summary><span class="hl-ngoi-sao" style="display:inline-block">✦</span> ${n} hiệu ứng</summary>
     ${Object.entries(nhom).map(([k, v]) => `<p><b>${k} (${v.length}):</b> ${v.join(' · ')}</p>`).join('')}</details></footer>`;
 }
 
 // ---------------- Tự kiểm số liệu mới ----------------
-let dangKiem = false;
+let dangKiem = false, kiemLuc = 0;
 async function kiemMoi() {
-  if (!duLieu || !khoaRaw || dangKiem || document.hidden) return;
-  dangKiem = true;
+  if (!duLieu || !khoaRaw || dangKiem || document.hidden || Date.now() - kiemLuc < 20000) return;
+  dangKiem = true; kiemLuc = Date.now();
   $('.logo-vong')?.classList.add('hl-vong-xoay');
   try {
-    const goi = await taiGoi(true);
-    if (goi.ct === goiMaHoa.ct) return;
+    const goi = await taiMoi().catch(taiCanh);
+    if (goi.ct === goiMaHoa.ct || lucCua(goi) < lucCua(goiMaHoa)) return;
     if (goi.salt !== goiMaHoa.salt) { H.bao('Mật khẩu đã đổi — mở lại bằng mật khẩu mới.'); return; }
     const d = await moBangKhoa(khoaRaw, goi);
     if (!d || !d.nguoi) return;
