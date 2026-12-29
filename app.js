@@ -9,13 +9,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const so = (n, f = 1) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: f });
-const tien = (n) => Number(n || 0).toLocaleString('vi-VN') + ' đ';
+const tien = (n) => Number(n || 0).toLocaleString('vi-VN') + '\u00a0đ';
 const tenThang = (m) => { const [y, t] = m.split('-'); return `Tháng ${Number(t)}/${y}`; };
 const ngayVN = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '');
 const DO_DAI = 6;
 const MAU = { thanh: '#3ddc97', sy: '#6ea8fe', nam: '#f5b93b', sang: '#c792ea' };
 const THU_TU = ['home', 'thanh', 'sy', 'nam', 'sang'];
 const KHOA_NHO = 'diem-thang-khoa';
+const LUONG_NHO = 'diem-thang-khoa-luong';
 const HU_NHO = 'diem-thang-hieu-ung';
 
 // ---------------- Biểu tượng (SVG nét 1.8) ----------------
@@ -41,6 +42,7 @@ const IC = {
   len: I('<path d="M12 19V5M5 12l7-7 7 7"/>'),
   xuong: I('<path d="M12 5v14M5 12l7 7 7-7"/>'),
   ngang: I('<path d="M5 12h14"/>'),
+  khoa: I('<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   muiten: I('<path d="M5 12h14M13 6l6 6-6 6"/>'),
 };
 const TRANG_TRI = ['<circle cx="12" cy="12" r="5"/>', '<rect x="7" y="7" width="10" height="10"/>', '<path d="M12 5l7 12H5z"/>',
@@ -49,6 +51,7 @@ const TRANG_TRI = ['<circle cx="12" cy="12" r="5"/>', '<rect x="7" y="7" width="
 
 // ---------------- Trạng thái ----------------
 let goiMaHoa = null, khoaRaw = null, duLieu = null, dangMo = false, choThu = null;
+let khoaLuong = null, luong = null;   // tổng lương: gói riêng, mật khẩu riêng; null = chưa mở
 let view = 'home', thangI = 0;
 const cuon = {};             // vị trí cuộn từng tab
 const moRong = {};           // số dòng thẻ đã mở từng tab
@@ -114,6 +117,46 @@ const nhoKhoa = (raw, salt) => { try { localStorage.setItem(KHOA_NHO, JSON.strin
 const quenKhoa = () => { try { localStorage.removeItem(KHOA_NHO); } catch { /* bỏ qua */ } };
 const docKhoaNho = () => { try { return JSON.parse(localStorage.getItem(KHOA_NHO) || 'null'); } catch { return null; } };
 
+// ---------------- Tổng lương (khoá riêng) ----------------
+const quenLuong = () => { khoaLuong = null; luong = null; try { localStorage.removeItem(LUONG_NHO); } catch { /* bỏ qua */ } };
+// Mở phần lương của gói bằng khoá đang có hoặc khoá đã nhớ trên máy này. Mật khẩu lương đổi thì salt đổi: quên khoá cũ, hỏi lại.
+async function napLuong(goi) {
+  if (!goi.luong) { luong = null; return; }
+  try {
+    khoaLuong ||= JSON.parse(localStorage.getItem(LUONG_NHO) || 'null');
+    if (!khoaLuong) return;
+    luong = khoaLuong.salt === goi.luong.salt ? await moBangKhoa(unb64(khoaLuong.k), goi.luong) : null;
+    if (!luong) quenLuong();
+  } catch { quenLuong(); }
+}
+function hoiLuong() {
+  $('#bao-luong').textContent = '';
+  $('#hop-luong').showModal();
+  $('#mk-luong').focus();
+}
+async function moLuong() {
+  const o = $('#mk-luong'), nut = $('#nut-mo-luong'), bao = $('#bao-luong'), goi = goiMaHoa;
+  const mk = o.value;
+  if (!mk || nut.disabled || !goi?.luong) return;
+  nut.disabled = true; bao.textContent = 'Đang mở…';
+  try {
+    const raw = new Uint8Array(await danKhoa(mk, goi.luong));
+    const d = await moBangKhoa(raw, goi.luong);
+    if (!d) { bao.textContent = 'Sai mật khẩu.'; o.select(); return; }
+    khoaLuong = { k: b64(raw), salt: goi.luong.salt };
+    if ($('#nho-luong').checked) {
+      try { localStorage.setItem(LUONG_NHO, JSON.stringify(khoaLuong)); } catch { /* riêng tư */ }
+      // Chrome, Edge hỏi lưu mật khẩu; Safari, Firefox tự hỏi theo form.
+      if ('PasswordCredential' in window) navigator.credentials.store(new PasswordCredential({ id: 'tong-luong', name: 'Tổng lương', password: mk })).catch(() => {});
+    }
+    luong = d;
+    if (goiMaHoa !== goi) await napLuong(goiMaHoa);   // số mới về trong lúc đang mở
+    o.value = ''; bao.textContent = '';
+    $('#hop-luong').close();
+    ve({ giu: true });
+  } catch (e) { bao.textContent = e.message; } finally { nut.disabled = false; }
+}
+
 async function tuMo() {
   const nho = docKhoaNho();
   if (!nho) return;
@@ -121,7 +164,7 @@ async function tuMo() {
   if (goi.salt !== nho.salt) { quenKhoa(); return; }
   const raw = unb64(nho.k);
   const d = await moBangKhoa(raw, goi);
-  if (d) { goiMaHoa = goi; khoaRaw = raw; moTrang(d); } else quenKhoa();
+  if (d) { await napLuong(goi); goiMaHoa = goi; khoaRaw = raw; moTrang(d); } else quenKhoa();
 }
 
 async function thuMo(tay = false) {
@@ -139,6 +182,7 @@ async function thuMo(tay = false) {
     const raw = new Uint8Array(await danKhoa(mk, goi));
     const d = await moBangKhoa(raw, goi);
     if (d) {
+      await napLuong(goi);
       moDuoc = true; goiMaHoa = goi; khoaRaw = raw; nhoKhoa(raw, goi.salt);
       o.value = ''; $('#bao').textContent = '';
       $('.khoa-icon')?.classList.add('mo-quai');
@@ -350,11 +394,14 @@ function veNguoi(p) {
   const chon = loc[p.ma] && boards.includes(loc[p.ma]) ? loc[p.ma] : '';
   const ds = [...t.viec].filter((x) => !chon || x.board === chon).sort((a, b) => b.ngay.localeCompare(a.ngay));
   const n = moRong[p.ma] || 30;
+  const L = luong?.[p.ma]?.[m], coLuong = goiMaHoa.luong?.thang.includes(m);
   return `
   <section class="hero ${H.vao()}" data-k="${p.ma}-hero" style="--mau:${MAU[p.ma]}"><i class="luoi-nen" aria-hidden="true"></i>
     <div><p class="nhan"><span class="go-may" data-go="${tenThang(m)} · ${p.vi_tri} · ngạch ${p.ngach} – ${p.bac}"></span><span class="hl-con-tro">▍</span></p>
       <h1><span class="so" data-dem="${t.diem}" data-so="2">${so(t.diem, 2)}</span><small>/ ${so(t.nguong)} điểm</small></h1>
-      <p class="than">${esc(p.ho_ten)} · tiền điểm tạm tính, cộng thêm ngoài lương cố định: <b class="so" data-dem="${t.tien.tong}" data-tien>${tien(t.tien.tong)}</b>${t.tien.vuot ? ` (gồm ${tien(t.tien.vuot)} vượt ngưỡng)` : ''}${t.thieu_gio.length ? ` · <span class="vang">${t.thieu_gio.length} thẻ đã xong chưa tính được điểm</span>` : ''}</p>
+      ${L ? `<p class="tong-luong"><span>Tổng lương tạm tính</span><b class="so" data-dem="${L.tong}" data-tien>${tien(L.tong)}</b></p>` : ''}
+      <p class="than">${esc(p.ho_ten)} · ${L ? `lương cố định <b>${tien(L.cap_bac)}</b> + tiền điểm` : 'tiền điểm tạm tính, cộng thêm ngoài lương cố định:'} <b class="so" data-dem="${t.tien.tong}" data-tien>${tien(t.tien.tong)}</b>${t.tien.vuot ? ` (gồm ${tien(t.tien.vuot)} vượt ngưỡng)` : ''}${t.thieu_gio.length ? ` · <span class="vang">${t.thieu_gio.length} thẻ đã xong chưa tính được điểm</span>` : ''}</p>
+      ${coLuong && !L ? `<button class="nut-phu nut-luong" type="button" data-mo-luong>${IC.khoa}<span>Xem tổng lương</span></button>` : ''}
       ${trangTri(12)}</div>
     ${vong(t.phan_tram, MAU[p.ma], p.ma)}
   </section>
@@ -362,6 +409,16 @@ function veNguoi(p) {
     ${oSo(p.ma + '-o1', t.diem_viec, 'Điểm việc', IC.set, { so: 2 })}${oSo(p.ma + '-o2', t.viec.length, 'Thẻ đã xong', IC.the, { so: 0 })}
     ${oSo(p.ma + '-o3', t.gio, 'Giờ quy đổi', IC.gio)}${oSo(p.ma + '-o4', t.dang_lam || 0, 'Thẻ đang làm', IC.dich, { so: 0 })}
   </div>
+  ${L ? `<section class="vung" data-lo data-k="${p.ma}-luong">${tieuDe(IC.tien, 'Tổng lương tạm tính', tenThang(m))}
+    <div class="cong-thuc">
+      <div><span>Lương cố định, ngạch ${esc(p.ngach)} bậc ${esc(p.bac)}, đi làm đủ công</span><b>${tien(L.cap_bac)}</b></div>
+      <div><span>Tiền điểm tới ngưỡng</span><b>${tien(t.tien.toi_nguong)}</b></div>
+      <div><span>Tiền điểm vượt ngưỡng (mức nhân chưa được công ty xác nhận)</span><b>${tien(t.tien.vuot)}</b></div>
+      <div><span><b>Tổng lương tạm tính</b></span><b>${tien(L.tong)}</b></div>
+      ${t.tien.vuot ? `<div><span>Nếu công ty trả đều ${tien(ps.don_gia_diem)}/điểm, không nhân phần vượt</span><b>${tien(L.tong_deu)}</b></div>` : ''}
+    </div>
+    <p class="mo-ta">Chưa trừ bảo hiểm, thuế. Chưa cộng cơm, chuyên cần, công tác, thưởng quản lý và các khoản khác.</p>
+    <button class="nut-phu nut-luong" type="button" data-khoa-luong>${IC.khoa}<span>Khoá tổng lương</span></button></section>` : ''}
   <section class="vung" data-lo data-k="${p.ma}-bl">${tieuDe(IC.dich, 'So với ngưỡng')}<div style="padding-top:26px">${bullet(t.phan_tram, MAU[p.ma])}</div></section>
   <section class="vung" data-lo data-k="${p.ma}-tich">${tieuDe(IC.huy, 'Thành tích', tenThang(m))}${huyHieu(thanhTichNguoi(p, m, thangI), p.ma)}</section>
   <section class="vung" data-lo data-k="${p.ma}-bd">${tieuDe(IC.cot, 'Điểm và ngưỡng qua các tháng')}
@@ -466,6 +523,7 @@ async function kiemMoi() {
     if (goi.salt !== goiMaHoa.salt) { H.bao('Mật khẩu đã đổi — mở lại bằng mật khẩu mới.'); return; }
     const d = await moBangKhoa(khoaRaw, goi);
     if (!d || !d.nguoi) return;
+    await napLuong(goi);
     goiMaHoa = goi; duLieu = d;
     if (thangI >= d.thang.length) thangI = d.thang.length - 1;
     dungThang();
@@ -529,7 +587,7 @@ function donVuot() {
   H.datTamDung(false);
 }
 document.addEventListener('touchstart', (e) => {
-  if (!duLieu || e.touches.length !== 1 || document.querySelector('#hop-pdf[open]')) return;
+  if (!duLieu || e.touches.length !== 1 || document.querySelector('dialog[open]')) return;
   const t = e.touches[0];
   if (!e.target.closest('#noi-dung') || t.clientX < 16 || t.clientX > innerWidth - 16 || cuonNgangDuoc(e.target)) return;
   Object.assign(vuot, { x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0, truc: null, w: innerWidth, bat: true, mau: [] });
@@ -617,6 +675,8 @@ document.addEventListener('click', (e) => {
   }
   const l = e.target.closest('.loc button');
   if (l) { loc[l.parentElement.dataset.ma] = l.dataset.b; moRong[l.parentElement.dataset.ma] = 30; ve({ giu: true }); return; }
+  if (e.target.closest('[data-mo-luong]')) { hoiLuong(); return; }
+  if (e.target.closest('[data-khoa-luong]')) { quenLuong(); ve({ giu: true }); H.bao('Đã khoá tổng lương'); return; }
   const t = e.target.closest('[data-them]');
   if (t) { moRong[t.dataset.them] = (moRong[t.dataset.them] || 30) + 30; ve({ giu: true }); return; }
   const h = e.target.closest('[data-sao]');
@@ -628,8 +688,11 @@ document.addEventListener('mouseover', (e) => {
 });
 $('#form-mo').addEventListener('submit', (e) => { e.preventDefault(); thuMo(true); });
 $('#mat-khau').addEventListener('input', (e) => { $('#bao').textContent = ''; if (e.target.value.trim().length >= DO_DAI) thuMo(false); });
+$('#form-luong').addEventListener('submit', (e) => { e.preventDefault(); moLuong(); });
+$('#huy-luong').addEventListener('click', () => $('#hop-luong').close());
+$('#hop-luong').addEventListener('close', () => { $('#mk-luong').value = ''; });
 $('#nut-khoa').addEventListener('click', () => {
-  quenKhoa(); duLieu = null; khoaRaw = null; goiMaHoa = null;
+  quenKhoa(); quenLuong(); duLieu = null; khoaRaw = null; goiMaHoa = null;
   document.body.classList.remove('da-mo');
   $('#noi-dung').innerHTML = ''; $('#noi-dung').hidden = true;
   ['#tab', '#tab-duoi', '#cong-cu'].forEach((s) => { $(s).hidden = true; });

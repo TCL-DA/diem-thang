@@ -107,6 +107,20 @@ main, .dau, .tab-duoi { position: relative; z-index: 2; }
 .hero h1 { font-size: clamp(40px, 8vw, 84px); font-weight: 300; line-height: 1; margin: 6px 0 4px; letter-spacing: -.04em; }
 .hero h1 small { font-size: .32em; color: var(--mo); letter-spacing: 0; margin-left: 8px; }
 .hero .than { margin: 10px 0 0; }
+.hero .tong-luong { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--chu2); }
+.hero .tong-luong b { font-size: clamp(24px, 5vw, 34px); font-weight: 500; color: var(--chu); white-space: nowrap; }
+.nut-luong { margin-top: 14px; min-height: 44px; }
+.hop-luong { width: min(420px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--vien); border-radius: var(--r2); background: var(--mat); color: var(--chu); }
+.hop-luong::backdrop { background: rgb(10 12 15 / .72); }
+.hop-luong form { display: grid; gap: 14px; padding: 22px; }
+.hop-luong h2 { margin: 0; font-size: 20px; font-weight: 500; }
+.hop-luong input[type="password"] { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--vien2); background: var(--nen); color: var(--chu); font: 500 17px var(--so); }
+.hop-luong label { font-size: 14px; color: var(--chu2); }
+.hop-luong .nho { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.hop-luong .nho input { width: 20px; height: 20px; accent-color: var(--xanh); }
+.hop-luong .bao { margin: 0; }
+.hop-luong .hang-nut { display: flex; justify-content: flex-end; gap: 8px; }
+.hop-luong .hang-nut > * { min-height: 48px; }
 .vong-wrap { justify-self: center; position: relative; width: min(260px, 64vw); aspect-ratio: 1; }
 .vong-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .vong-wrap .nen-vong { stroke: var(--mat3); }

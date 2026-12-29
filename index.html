@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@300;400;500;600;700&display=swap&subset=vietnamese" rel="stylesheet">
-  <link rel="stylesheet" href="app.css?v=9">
+  <link rel="stylesheet" href="app.css?v=10">
   <link rel="stylesheet" href="in.css?v=2">
   <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -60,9 +60,20 @@
   </main>
 
   <nav class="tab-duoi" id="tab-duoi" aria-label="Chọn người" hidden></nav>
+  <dialog class="hop-luong" id="hop-luong" aria-labelledby="ten-hop-luong">
+    <form id="form-luong" autocomplete="on">
+      <h2 id="ten-hop-luong">Xem tổng lương</h2>
+      <input class="an-nhan" type="text" name="username" value="tong-luong" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <label for="mk-luong">Mật khẩu xem tổng lương</label>
+      <input id="mk-luong" name="password" type="password" maxlength="64" autocomplete="current-password" spellcheck="false" autocapitalize="off" required>
+      <label class="nho"><input id="nho-luong" type="checkbox" checked><span>Nhớ đăng nhập trên máy này</span></label>
+      <p class="bao" id="bao-luong" role="status" aria-live="polite"></p>
+      <div class="hang-nut"><button class="nut-phu" id="huy-luong" type="button">Đóng</button><button class="nut" id="nut-mo-luong" type="submit"><span>Xem</span></button></div>
+    </form>
+  </dialog>
   <div class="toast-khu" id="toast" role="status" aria-live="polite"></div>
   <button class="len-dau" id="len-dau" type="button" aria-label="Lên đầu trang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-  <script src="app.js?v=14" type="module"></script>
+  <script src="app.js?v=15" type="module"></script>
 </body>
 </html>
